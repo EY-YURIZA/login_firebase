@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'dashboard_screen.dart';
 import 'login_screen.dart';
-import 'user_info_screen.dart';
 
-/// Wrapper buat autentiksi ny
+/// Wrapper buat autentikasi
 class AuthWrapper extends StatelessWidget {
   const AuthWrapper({super.key});
 
@@ -19,7 +19,10 @@ class AuthWrapper extends StatelessWidget {
         }
 
         if (snapshot.hasData && snapshot.data != null) {
-        return const UserInfoScreen();
+          return DashboardScreen(
+            key: ValueKey(snapshot.data!.uid),
+            user: snapshot.data!,
+          );
         }
 
         return const LoginScreen();
