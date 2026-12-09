@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:pertemuan_9/api/api_service.dart';
 import 'firebase_options.dart';
 import 'notification_detail_screen.dart';
 
@@ -25,6 +28,15 @@ class NotificationService {
   static final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   static final FlutterLocalNotificationsPlugin _localNotif =
       FlutterLocalNotificationsPlugin();
+
+  // [Materi 9] Stream broadcast agar Dashboard memperbarui badge saat pesan masuk
+  static final _foregroundController =
+      StreamController<RemoteMessage>.broadcast();
+  static Stream<RemoteMessage> get onForegroundMessage =>
+      _foregroundController.stream;
+
+  // [Materi 9] Ambil FCM token untuk didaftarkan ke backend
+  static Future<String?> getToken() => _messaging.getToken();
 
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'high_importance_channel',
@@ -60,22 +72,33 @@ class NotificationService {
 
     // 3. Ambil FCM Token
     try {
-      // ignore: deprecated_member_use
       final token = await _messaging.getToken();
       debugPrint('[FCM] TOKEN: $token');
     } catch (e) {
       debugPrint('[FCM] Gagal mengambil token: $e');
     }
-    // ignore: deprecated_member_use
-    _messaging.onTokenRefresh.listen((newToken) {
+
+    // [Materi 9] Kirim token baru ke backend jika FCM memperbarui token saat user login
+    _messaging.onTokenRefresh.listen((newToken) async {
       debugPrint('[FCM] TOKEN BARU: $newToken');
+      if (FirebaseAuth.instance.currentUser != null) {
+        try {
+          await ApiService.registerDevice(newToken);
+        } on ApiException catch (e) {
+          debugPrint('[API] Gagal memperbarui device token: $e');
+        }
+      }
     });
 
     // 4. Subscribe ke topic "kelas"
     await _messaging.subscribeToTopic('kelas');
 
     // 5. FOREGROUND: pesan masuk saat aplikasi sedang dibuka
-    FirebaseMessaging.onMessage.listen(_showForegroundNotification);
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      // [Materi 9] Beri tahu Dashboard agar angka badge diperbarui
+      _foregroundController.add(message);
+      _showForegroundNotification(message);
+    });
 
     // 6. BACKGROUND -> klik notifikasi -> aplikasi kembali terbuka
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
