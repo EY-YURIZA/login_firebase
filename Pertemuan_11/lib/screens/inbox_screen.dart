@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:pertemuan_9/api/api_service.dart';
-import 'package:pertemuan_9/models/app_notification.dart';
-import 'package:pertemuan_9/notification_detail_screen.dart';
+import 'package:Pertemuan_11/api/api_service.dart';
+import 'package:Pertemuan_11/models/app_notification.dart';
+import 'package:Pertemuan_11/notification_detail_screen.dart';
 
 /// Halaman Kotak Masuk notifikasi dari backend (GET /api/me/notifications).
 class InboxScreen extends StatefulWidget {

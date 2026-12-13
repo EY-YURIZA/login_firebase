@@ -1,8 +1,8 @@
 // Unit test untuk model (parsing JSON dari API).
 // Jalankan: flutter test
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pertemuan_9/models/app_notification.dart';
-import 'package:pertemuan_9/models/user_profile.dart';
+import 'package:Pertemuan_11/models/app_notification.dart';
+import 'package:Pertemuan_11/models/user_profile.dart';
 
 void main() {
   group('UserProfile.fromJson', () {

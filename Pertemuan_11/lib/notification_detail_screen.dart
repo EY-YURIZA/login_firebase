@@ -1,6 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:pertemuan_9/api/api_service.dart';
+import 'package:Pertemuan_11/api/api_service.dart';
 
 /// Halaman yang dibuka ketika notifikasi di-klik
 /// (dari notifikasi push maupun dari Kotak Masuk).
