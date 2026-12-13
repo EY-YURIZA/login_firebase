@@ -1,4 +1,4 @@
-# Aplikasi Notifikasi & Profil Mahasiswa 
+# Aplikasi Notifikasi & Profil Mahasiswa
 
 Aplikasi mobile berbasis **Flutter** yang terintegrasi dengan **Firebase Authentication**, **Firebase Cloud Messaging (FCM)**, serta REST API **Flask** dan database **MySQL** untuk sinkronisasi profil mahasiswa dan penerimaan notifikasi secara *real-time*.
 
@@ -70,17 +70,30 @@ lib/
    ```
 3. Pastikan server aktif pada `http://localhost:5000` (Web Admin) dan `http://10.0.2.2:5000/api` (Emulator Android).
 
-### 2. Menjalankan Aplikasi Flutter
-1. Buka terminal di folder proyek **`pertemuan_9`**.
-2. Unduh seluruh dependensi lalu jalankan aplikasi pada emulator atau perangkat Android:
+### 2. Membuka Akses Publik dengan ngrok *(Opsional — untuk Beda Jaringan / Antar-Perangkat)*
+Gunakan **ngrok** apabila aplikasi dijalankan pada HP fisik dengan jaringan internet berbeda (paket data seluler atau Wi-Fi terpisah) agar tetap terhubung ke server Flask lokal:
+1. Pastikan **ngrok** sudah terpasang dan *authtoken* telah terdaftar (`ngrok config add-authtoken <TOKEN_NGROK>`).
+2. Buka terminal baru (biarkan server `python app.py` tetap berjalan), lalu jalankan tunnel ke port `5000`:
+   ```bash
+   ngrok http 5000
+   ```
+3. Salin URL publik HTTPS yang muncul pada baris **`Forwarding`** (contoh: `https://a1b2-36-72-10-5.ngrok-free.app`).
+4. *(Catatan untuk pengujian antar-perangkat)*: Pastikan perangkat klien menggunakan file konfigurasi Firebase yang sama (`android/app/google-services.json` dan `lib/firebase_options.dart`) agar *FCM Token* dikenali oleh server.
+
+### 3. Menjalankan Aplikasi Flutter
+1. Buka terminal di folder proyek **`pertemuan_11`**.
+2. Unduh seluruh dependensi lalu jalankan aplikasi sesuai skenario pengujian:
    ```bash
    flutter pub get
 
-   # Menjalankan di Android Emulator
+   # 1. Menjalankan di Android Emulator
    flutter run
 
-   # Menjalankan di HP Fisik dalam satu jaringan Wi-Fi (sesuaikan IPv4 laptop)
+   # 2. Menjalankan di HP Fisik dalam satu jaringan Wi-Fi (sesuaikan IPv4 laptop)
    flutter run --dart-define=API_BASE_URL=[http://192.168.1.10:5000/api](http://192.168.1.10:5000/api)
+
+   # 3. Menjalankan di HP Fisik beda jaringan menggunakan URL ngrok
+   flutter run --dart-define=API_BASE_URL=[https://a1b2-36-72-10-5.ngrok-free.app/api](https://a1b2-36-72-10-5.ngrok-free.app/api)
    ```
 
 ---
