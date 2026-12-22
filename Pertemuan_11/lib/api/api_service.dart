@@ -224,6 +224,9 @@ class ApiService {
       deliveredUpTo: json['delivered_up_to'] as int? ?? 0,
       readUpTo: json['read_up_to'] as int? ?? 0,
       hasMore: json['has_more'] as bool? ?? false,
+      peer: json['peer'] == null
+          ? null
+          : ChatUser.fromJson(json['peer'] as JsonMap),
     );
   }
 
