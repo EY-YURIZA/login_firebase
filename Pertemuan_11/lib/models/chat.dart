@@ -18,6 +18,15 @@ class ChatUser {
   final String role;
   final String? photoUrl;
 
+  /// Nomor HP — hanya dikirim untuk lawan bicara (tombol telepon)
+  final String? phone;
+
+  /// Terakhir aktif memakai aplikasi (dicatat backend)
+  final DateTime? lastSeenAt;
+
+  /// Aktif dalam 60 detik terakhir — dihitung SERVER (jam HP bisa berbeda)
+  final bool isOnline;
+
   const ChatUser({
     required this.id,
     this.name,
@@ -26,6 +35,9 @@ class ChatUser {
     this.prodi,
     this.role = 'mahasiswa',
     this.photoUrl,
+    this.phone,
+    this.lastSeenAt,
+    this.isOnline = false,
   });
 
   factory ChatUser.fromJson(Map<String, dynamic> json) => ChatUser(
@@ -36,6 +48,11 @@ class ChatUser {
         prodi: json['prodi'] as String?,
         role: json['role'] as String? ?? 'mahasiswa',
         photoUrl: json['photo_url'] as String?,
+        phone: json['phone'] as String?,
+        lastSeenAt: json['last_seen_at'] == null
+            ? null
+            : DateTime.parse(json['last_seen_at'] as String),
+        isOnline: json['is_online'] as bool? ?? false,
       );
 
   String get displayName => name ?? email;
@@ -50,7 +67,7 @@ class ChatMessage {
   final String? senderName;
   final String body;
 
-  /// ID buatan aplikasi → mencegah pesan dobel saat dikirim ulang
+  /// ID buatan aplikasi -> mencegah pesan dobel saat dikirim ulang
   final String? clientId;
   final DateTime createdAt;
   final bool isMine;
@@ -158,6 +175,14 @@ class Conversation {
         readUpTo: json['read_up_to'] as int? ?? 0,
       );
 
+  /// Untuk kolom pencarian di daftar chat: cocok dengan nama atau isi pesan terakhir?
+  bool matches(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return title.toLowerCase().contains(q) ||
+        (lastMessage?.body.toLowerCase().contains(q) ?? false);
+  }
+
   /// Status centang pesan terakhir (hanya berarti jika pesan itu milik kita).
   MessageStatus? get lastMessageStatus => lastMessage?.isMine == true
       ? lastMessage!.statusWith(deliveredUpTo: deliveredUpTo, readUpTo: readUpTo)
@@ -177,10 +202,15 @@ class MessagePage {
   final int deliveredUpTo;
   final int readUpTo;
   final bool hasMore; // masih ada pesan yang lebih lama?
+
+  /// Lawan bicara (chat private): nama, HP, status online -> AppBar ruang chat
+  final ChatUser? peer;
+
   const MessagePage({
     required this.messages,
     required this.deliveredUpTo,
     required this.readUpTo,
     required this.hasMore,
+    this.peer,
   });
 }
