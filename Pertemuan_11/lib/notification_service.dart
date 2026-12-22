@@ -7,6 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:Pertemuan_11/api/api_service.dart';
+import 'package:Pertemuan_11/screens/chat_room_screen.dart';
 import 'firebase_options.dart';
 import 'notification_detail_screen.dart';
 
@@ -95,7 +96,7 @@ class NotificationService {
 
     // 5. FOREGROUND: pesan masuk saat aplikasi sedang dibuka
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      // [Materi 9] Beri tahu Dashboard agar angka badge diperbarui
+      // [Materi 9] Beri tahu Dashboard / ruang chat agar memperbarui data
       _foregroundController.add(message);
       _showForegroundNotification(message);
     });
@@ -124,10 +125,21 @@ class NotificationService {
   static Future<void> _showForegroundNotification(RemoteMessage message) async {
     debugPrint('[FCM] Pesan FOREGROUND: ${message.notification?.title}');
     final notification = message.notification;
-    if (notification == null) return;
+    if (notification == null) return; // contoh: chat_read (data-only)
+
+    // [Materi 10] Pesan dari chat yang SEDANG DIBUKA -> tidak perlu pop-up,
+    // ruang chat sudah memperbarui dirinya lewat stream onForegroundMessage.
+    final isChat = message.data['type'] == 'chat';
+    if (isChat &&
+        message.data['chat_id'] == '${ChatRoomScreen.activeChatId}') {
+      return;
+    }
 
     await _localNotif.show(
-      id: notification.hashCode,
+      // [Materi 10] id sama per chat -> notifikasi chat yang sama saling menggantikan
+      id: isChat
+          ? 100000 + (int.tryParse('${message.data['chat_id']}') ?? 0)
+          : notification.hashCode,
       title: notification.title,
       body: notification.body,
       notificationDetails: NotificationDetails(
@@ -152,13 +164,23 @@ class NotificationService {
     };
   }
 
+  /// Buka halaman detail notifikasi.
+  /// [Materi 10] Notifikasi chat (type = "chat") membuka RUANG CHAT.
   static void _openDetail(Map<String, dynamic> data) {
     void push() {
-      navigatorKey.currentState?.push(
-        MaterialPageRoute(
-          builder: (_) => NotificationDetailScreen(data: data),
-        ),
-      );
+      final Widget page;
+      if (data['type'] == 'chat') {
+        final chatId = int.parse('${data['chat_id']}');
+        if (ChatRoomScreen.activeChatId == chatId) return; // sudah terbuka
+        page = ChatRoomScreen(
+          chatId: chatId,
+          title: '${data['chat_title'] ?? data['title']}',
+          avatarSeed: int.tryParse('${data['sender_id']}') ?? chatId,
+        );
+      } else {
+        page = NotificationDetailScreen(data: data);
+      }
+      navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => page));
     }
 
     if (navigatorKey.currentState != null) {
