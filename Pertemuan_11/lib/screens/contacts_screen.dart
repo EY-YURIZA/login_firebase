@@ -67,11 +67,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: ChatColors.primary,
-        foregroundColor: Colors.white,
-        title: const Text('Pilih kontak'),
-      ),
+      appBar: AppBar(title: const Text('Pilih kontak')), // warna dari tema (main.dart)
       body: Column(
         children: [
           Padding(
