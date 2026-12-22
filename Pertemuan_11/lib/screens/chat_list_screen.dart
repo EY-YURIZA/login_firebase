@@ -9,7 +9,7 @@ import 'package:Pertemuan_11/screens/contacts_screen.dart';
 import 'package:Pertemuan_11/utils/chat_format.dart';
 import 'package:Pertemuan_11/widgets/chat_widgets.dart';
 
-/// [Materi 10] Daftar percakapan → GET /api/me/chats
+/// [Materi 10] Daftar percakapan -> GET /api/me/chats
 /// Diperbarui saat: dibuka, tarik-ke-bawah, ada push chat, dan setiap 10 detik.
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -21,6 +21,9 @@ class ChatListScreen extends StatefulWidget {
 class _ChatListScreenState extends State<ChatListScreen> {
   ChatList? _data;
   String? _error;
+
+  bool _searching = false;
+  final _search = TextEditingController();
   Timer? _pollTimer;
   StreamSubscription? _pushSub;
 
@@ -39,6 +42,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
   void dispose() {
     _pollTimer?.cancel();
     _pushSub?.cancel();
+    _search.dispose();
     super.dispose();
   }
 
@@ -67,7 +71,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
         ),
       ),
     );
-    _load(); // jumlah belum dibaca berubah setelah chat dibuka
+    _load();
   }
 
   Future<void> _newChat() async {
@@ -82,52 +86,95 @@ class _ChatListScreenState extends State<ChatListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: ChatColors.primary,
-        foregroundColor: Colors.white,
-        title: const Text('Chat'),
+        leading: _searching
+            ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: _closeSearch)
+            : null,
+        title: _searching
+            ? TextField(
+                controller: _search,
+                autofocus: true,
+                cursorColor: Colors.white,
+                style: const TextStyle(color: Colors.white, fontSize: 18),
+                decoration: const InputDecoration(
+                  hintText: 'Cari nama atau pesan...',
+                  hintStyle: TextStyle(color: Colors.white70),
+                  border: InputBorder.none,
+                ),
+                onChanged: (_) => setState(() {}),
+              )
+            : const Text('Chat'),
+        actions: [
+          if (!_searching)
+            IconButton(
+              tooltip: 'Cari',
+              icon: const Icon(Icons.search),
+              onPressed: () => setState(() => _searching = true),
+            ),
+        ],
       ),
       body: RefreshIndicator(onRefresh: _load, child: _buildBody()),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: ChatColors.accent,
+        backgroundColor: ChatColors.fab,
         foregroundColor: Colors.white,
         tooltip: 'Chat baru',
         onPressed: _newChat,
-        child: const Icon(Icons.chat),
+        child: const Icon(Icons.add),
       ),
     );
   }
 
+  void _closeSearch() {
+    _search.clear();
+    setState(() => _searching = false);
+  }
+
   Widget _buildBody() {
-    // ListView agar RefreshIndicator tetap bisa ditarik walau isinya pesan error
     if (_data == null && _error == null) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_data == null) {
-      return ListView(children: [
-        const SizedBox(height: 120),
-        const Icon(Icons.cloud_off, size: 64, color: Colors.grey),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(_error!, textAlign: TextAlign.center),
-        ),
-        Center(child: ElevatedButton(onPressed: _load, child: const Text('Coba lagi'))),
-      ]);
+      return ListView(
+        children: [
+          const SizedBox(height: 120),
+          const Icon(Icons.cloud_off, size: 64, color: Colors.grey),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(_error!, textAlign: TextAlign.center),
+          ),
+          Center(child: ElevatedButton(onPressed: _load, child: const Text('Coba lagi'))),
+        ],
+      );
     }
-    final items = _data!.items;
+    final all = _data!.items;
+    final items = all.where((c) => c.matches(_search.text)).toList();
+    if (all.isNotEmpty && items.isEmpty) {
+      return ListView(
+        children: [
+          const SizedBox(height: 120),
+          Text(
+            'Tidak ada chat yang cocok dengan "${_search.text}"',
+            textAlign: TextAlign.center,
+          ),
+        ],
+      );
+    }
     if (items.isEmpty) {
-      return ListView(children: const [
-        SizedBox(height: 120),
-        Icon(Icons.forum_outlined, size: 72, color: Colors.grey),
-        SizedBox(height: 12),
-        Text(
-          'Belum ada percakapan.\nTekan tombol hijau untuk mulai chat.',
-          textAlign: TextAlign.center,
-        ),
-      ]);
+      return ListView(
+        children: const [
+          SizedBox(height: 120),
+          Icon(Icons.forum_outlined, size: 72, color: Colors.grey),
+          SizedBox(height: 12),
+          Text(
+            'Belum ada percakapan.\nTekan tombol hijau untuk mulai chat.',
+            textAlign: TextAlign.center,
+          ),
+        ],
+      );
     }
     return ListView.separated(
       itemCount: items.length,
-      separatorBuilder: (_, _) => const Divider(height: 1, indent: 80),
+      separatorBuilder: (_, _) =>
+          const Divider(height: 1, indent: 82, color: Color(0xFFEDEFF1)),
       itemBuilder: (_, i) => _tile(items[i]),
     );
   }
@@ -175,8 +222,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 color: ChatColors.accent,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Text('${c.unreadCount}',
-                  style: const TextStyle(color: Colors.white, fontSize: 12)),
+              child: Text(
+                '${c.unreadCount}',
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+              ),
             ),
         ],
       ),
