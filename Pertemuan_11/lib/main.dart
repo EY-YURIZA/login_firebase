@@ -30,8 +30,21 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
       title: 'Firebase Login',
+      // [Materi 10] Tema hijau ala WhatsApp untuk SELURUH aplikasi
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF008069),
+          primary: const Color(0xFF008069),
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF7F8FA),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF008069), // AppBar hijau
+          foregroundColor: Colors.white,      // judul & ikon putih
+        ),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          backgroundColor: Color(0xFF1DAA61),
+          foregroundColor: Colors.white,
+        ),
         useMaterial3: true,
       ),
       initialRoute: '/',
