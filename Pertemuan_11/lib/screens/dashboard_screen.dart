@@ -7,6 +7,7 @@ import 'package:Pertemuan_11/fcm_token_card.dart';
 import 'package:Pertemuan_11/models/activity.dart';
 import 'package:Pertemuan_11/models/app_notification.dart';
 import 'package:Pertemuan_11/models/chat.dart';
+import 'package:Pertemuan_11/models/run.dart';
 import 'package:Pertemuan_11/models/user_profile.dart';
 import 'package:Pertemuan_11/notification_detail_screen.dart';
 import 'package:Pertemuan_11/notification_service.dart';
@@ -15,6 +16,8 @@ import 'package:Pertemuan_11/screens/chat_room_screen.dart';
 import 'package:Pertemuan_11/screens/contacts_screen.dart';
 import 'package:Pertemuan_11/screens/inbox_screen.dart';
 import 'package:Pertemuan_11/screens/profile_screen.dart';
+import 'package:Pertemuan_11/screens/run_history_screen.dart';
+import 'package:Pertemuan_11/screens/run_screen.dart';
 import 'package:Pertemuan_11/widgets/chat_widgets.dart';
 import 'package:Pertemuan_11/widgets/dashboard_widgets.dart';
 
@@ -31,6 +34,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late Future<UserProfile> _profileFuture;
   NotificationPage? _notifs;
   ChatList? _chats;
+  RunTotals? _runTotals; // [Materi 12] total lari untuk kartu Lari
   StreamSubscription? _messageSub;
   Timer? _refreshTimer;
 
@@ -82,6 +86,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } on ApiException catch (e) {
       debugPrint('[API] Gagal memuat jumlah chat belum dibaca: $e');
     }
+
+    // [Materi 12] total lari (cukup 1 lari, yang dibutuhkan hanya summary)
+    try {
+      final runs = await ApiService.getRuns(limit: 1);
+      if (mounted) setState(() => _runTotals = runs.totals);
+    } on ApiException catch (e) {
+      debugPrint('[API] Gagal memuat ringkasan lari: $e');
+    }
   }
 
   void _retry() => setState(() => _profileFuture = _syncWithBackend());
@@ -114,6 +126,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _openInbox() => _go(const InboxScreen());
 
   Future<void> _openChats() => _go(const ChatListScreen());
+
+  /// [Materi 12]
+  Future<void> _openRun() => _go(const RunScreen());
+  Future<void> _openRunHistory() => _go(const RunHistoryScreen());
 
   Future<void> _openActivity(RecentActivity a) {
     if (a.kind == ActivityKind.chat) {
@@ -269,6 +285,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 const Icon(Icons.chevron_right, color: Colors.black45),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+          // [Materi 12] kartu Lari: buka pelacak, atau langsung ke Riwayat
+          DashboardCard(
+            onTap: _openRun,
+            child: Row(
+              children: [
+                IconBubble(
+                  icon: Icons.directions_run,
+                  color: Colors.deepOrange.shade700,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Lari',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        (_runTotals?.totalRuns ?? 0) > 0
+                            ? 'Total ${formatJarak(_runTotals!.totalDistanceM)} km • ${_runTotals!.totalRuns} lari'
+                            : 'Lacak jarak, waktu & pace lari Anda',
+                        style: const TextStyle(color: Colors.black54),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: _openRunHistory,
+                  child: const Text('Riwayat'),
+                ),
               ],
             ),
           ),
