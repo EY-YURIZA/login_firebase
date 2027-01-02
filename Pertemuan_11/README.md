@@ -1,6 +1,6 @@
-# Aplikasi Notifikasi, Profil, Chat & Pelacak Lari Mahasiswa
+# Aplikasi Notifikasi, Profil, Chat, Pelacak Lari & Asisten Suara AI (SuaraLokal)
 
-Aplikasi mobile berbasis **Flutter** yang terintegrasi dengan **Firebase Authentication**, **Firebase Cloud Messaging (FCM)**, **OpenStreetMap**, serta REST API **Flask** dan database **MySQL** untuk sinkronisasi profil mahasiswa, penerimaan notifikasi secara *real-time*, fitur **chat antar-pengguna** layaknya WhatsApp, dan **pelacak lari berbasis GPS** dengan riwayat per akun.
+Aplikasi mobile berbasis **Flutter** yang terintegrasi dengan **Firebase Authentication**, **Firebase Cloud Messaging (FCM)**, **OpenStreetMap**, serta REST API **Flask** dan database **MySQL** untuk sinkronisasi profil mahasiswa, penerimaan notifikasi secara *real-time*, fitur **chat antar-pengguna** layaknya WhatsApp, **pelacak lari berbasis GPS** dengan riwayat per akun, dan asisten suara serta **chat AI (SuaraLokal)** berbasis **Whisper**, **Ollama**, dan **Piper TTS**.
 
 ## Identitas Mahasiswa
 - **Nama:** Aditya Ramadhan Khiang
@@ -31,6 +31,13 @@ Aplikasi mobile berbasis **Flutter** yang terintegrasi dengan **Firebase Authent
 - **Penyimpanan Idempoten & Riwayat per User:** Seluruh ringkasan, *split*, dan titik GPS dikirim sekali saat menekan **Simpan** menggunakan `client_id` unik sehingga pengiriman ulang tidak membuat data dobel. Halaman **Riwayat** menampilkan total akumulasi (jarak, durasi, jumlah lari, 7 hari terakhir), *thumbnail* jalur (`CustomPainter`), *pagination* (`before_id`), halaman detail jalur lengkap, dan fitur hapus.
 - **Monitoring Web Admin (`/runs`):** Riwayat lari seluruh pengguna dapat dipantau melalui Web Admin lengkap dengan pencarian nama/email, total ringkasan, *split* per kilometer, dan tampilan jalur berbasis SVG.
 
+### Asisten Suara & Chat AI (SuaraLokal)
+- **Input Suara & Teks Fleksibel:** Pengguna dapat bertanya melalui rekaman mikrofon (WAV 16 kHz mono, batas otomatis 55 detik dari batas server 60 detik / 5 MB) maupun mengetik pertanyaan langsung di kolom chat.
+- **Speech-to-Text (STT) Lokal:** Backend mengonversi audio WAV (dibaca langsung menggunakan `wave` + `numpy`) menjadi teks Bahasa Indonesia menggunakan `faster-whisper` (model `small`, mode CPU `int8`).
+- **Jawaban AI Streaming:** Pertanyaan dan riwayat maksimal **8 pesan terakhir** dikirim ke **Ollama** (`llama3.2:3b`) dengan respons *streaming* berformat `application/x-ndjson` sehingga jawaban muncul bertahap di gelembung chat.
+- **Text-to-Speech (TTS) Otomatis:** Teks jawaban AI (dibersihkan dari karakter markdown) diubah menjadi audio `audio/wav` menggunakan **Piper TTS** (`id_ID-news_tts-medium.onnx`) dan diputar otomatis di aplikasi, lengkap dengan tombol hentikan suara dan hapus percakapan.
+- **Dukungan Mode Lokal & Proxy:** Blueprint `voice_api.py` mendukung mode lokal maupun penerusan ke server proxy lewat konfigurasi `.env` (`VOICE_MODE=local` atau `VOICE_MODE=proxy`), disertai endpoint pengecekan kesehatan layanan (`/api/me/voice/health`).
+
 ---
 
 ## Struktur Folder Utama
@@ -40,25 +47,27 @@ pertemuan_11/
 ├── lib/
 │   ├── api/
 │   │   ├── api_config.dart              # Konfigurasi baseUrl API dan durasi timeout
-│   │   └── api_service.dart             # Layanan HTTP terpusat (profil, notifikasi, chat, lari)
+│   │   └── api_service.dart             # Layanan HTTP terpusat (profil, notifikasi, chat, lari, SuaraLokal)
 │   ├── models/
 │   │   ├── activity.dart                # Model gabungan aktivitas terbaru (chat & notifikasi)
 │   │   ├── app_notification.dart        # Model data notifikasi & pagination
 │   │   ├── chat.dart                    # Model ChatUser, ChatMessage, Conversation, & MessageStatus
 │   │   ├── run.dart                     # Model RunPoint, RunSplit, RunSummary, RunDetail, RunTotals, & formatter
-│   │   └── user_profile.dart            # Model data profil mahasiswa
+│   │   ├── user_profile.dart            # Model data profil mahasiswa
+│   │   └── voice_message.dart           # Model VoiceStage, VoiceTurn, & VoiceMessage
 │   ├── screens/
 │   │   ├── auth_wrapper.dart            # Pengarah halaman berdasarkan status login
 │   │   ├── chat_list_screen.dart        # Halaman daftar percakapan & badge belum dibaca
 │   │   ├── chat_room_screen.dart        # Halaman ruang chat, polling pesan, & status centang
 │   │   ├── contacts_screen.dart         # Halaman pilih & cari kontak untuk memulai chat
-│   │   ├── dashboard_screen.dart        # Halaman utama profil, chat, kartu Lari & Riwayat, statistik, aksi cepat
+│   │   ├── dashboard_screen.dart        # Halaman utama profil, chat, Lari & Riwayat, SuaraLokal, statistik, aksi cepat
 │   │   ├── inbox_screen.dart            # Halaman daftar kotak masuk notifikasi
 │   │   ├── login_screen.dart            # Halaman masuk dengan akun Google
 │   │   ├── profile_screen.dart          # Form ubah data profil mahasiswa
 │   │   ├── run_detail_screen.dart       # Halaman detail lari (jalur penuh, split, & hapus)
 │   │   ├── run_history_screen.dart      # Halaman riwayat lari per user & pagination
-│   │   └── run_screen.dart              # Halaman pelacak lari (Siap, Sedang lari, Jeda, Ringkasan)
+│   │   ├── run_screen.dart              # Halaman pelacak lari (Siap, Sedang lari, Jeda, Ringkasan)
+│   │   └── voice_assistant_screen.dart  # Halaman asisten suara & chat AI (SuaraLokal)
 │   ├── services/
 │   │   ├── location_service.dart        # Izin lokasi, foreground service GPS, & reverse geocoding
 │   │   └── run_tracker.dart             # Logika murni Dart (Haversine, filter GPS, jeda, split)
@@ -83,6 +92,7 @@ pertemuan_11/
 ## Dependensi Utama (`pubspec.yaml`)
 - **Autentikasi, Push & Backend:** `firebase_core`, `firebase_auth`, `firebase_messaging`, `flutter_local_notifications`, `cloud_firestore`, `http`
 - **Pelacak Lari & Peta:** `geolocator`, `flutter_map`, `latlong2`, `geocoding`, `url_launcher` (untuk tautan atribusi `© OpenStreetMap` dan tombol telepon di ruang chat)
+- **Asisten Suara & Chat AI (SuaraLokal):** `record`, `path_provider`, `audioplayers` *(dengan izin `RECORD_AUDIO` di `AndroidManifest.xml` dan `minSdk` umumnya minimal `24` di Android)*
 
 ---
 
@@ -110,6 +120,10 @@ pertemuan_11/
 | `GET` | `/api/me/runs` | Mengambil riwayat lari user & ringkasan total (mendukung `?limit=` dan `?before_id=`) |
 | `GET` | `/api/me/runs/{id}` | Mengambil detail satu lari beserta seluruh titik GPS |
 | `DELETE` | `/api/me/runs/{id}` | Menghapus satu data riwayat lari milik user |
+| `GET` | `/api/me/voice/health` | Mengecek kesiapan Ollama & model Piper (atau server proxy suara) |
+| `POST` | `/api/me/voice/stt` | Mengubah file audio WAV (maks. 5 MB / 60 detik) menjadi teks (`faster-whisper`) |
+| `POST` | `/api/me/voice/chat/stream` | Mengirim pertanyaan + riwayat (maks. 8 pesan) ke Ollama dengan respons streaming NDJSON |
+| `POST` | `/api/me/voice/tts` | Mengubah teks balasan AI menjadi audio `audio/wav` (`Piper TTS`) |
 
 ### Web Admin (`X-API-Key`)
 
@@ -122,16 +136,20 @@ pertemuan_11/
 
 ## Cara Menjalankan Aplikasi
 
-### 1. Menjalankan Backend (Flask & MySQL)
+### 1. Menjalankan Backend (Flask, MySQL & Engine AI SuaraLokal)
 1. Nyalakan layanan **MySQL** melalui **XAMPP** atau **Laragon**.
-2. Pastikan **`schema.sql`**, **`schema_chat.sql`**, dan **`schema_lari.sql`** sudah di-import ke database proyek (`kampus_notif` atau sesuai konfigurasi `.env`) agar tabel chat (`conversations`, `conversation_members`, `messages`) dan tabel pelacak lari (`runs`, `run_points`) tersedia.
-3. Buka terminal di folder backend **`notification_api`**, aktifkan *virtual environment*, lalu jalankan server:
+2. Pastikan **`schema.sql`**, **`schema_chat.sql`**, dan **`schema_lari.sql`** sudah di-import ke database proyek (`kampus_notif` atau sesuai konfigurasi `.env`) agar tabel chat (`conversations`, `conversation_members`, `messages`) dan tabel pelacak lari (`runs`, `run_points`) tersedia. *(Fitur SuaraLokal tidak memerlukan tabel SQL tambahan karena riwayat percakapan dikirim langsung dari aplikasi.)*
+3. Untuk fitur **SuaraLokal** mode lokal, pastikan:
+   - Aplikasi **Ollama** aktif dan model **`llama3.2:3b`** sudah terunduh (`ollama pull llama3.2:3b`).
+   - Library `faster-whisper` dan `numpy` terpasang di virtual environment backend *(pada transkripsi pertama, model Whisper `small` akan diunduh otomatis)*.
+   - Binary **Piper TTS** serta file model **`models/id_ID-news_tts-medium.onnx`** tersedia dan sesuai dengan variabel `.env` (`VOICE_MODE=local`, `PIPER_BIN=venv\Scripts\piper.exe`, `PIPER_MODEL=models/id_ID-news_tts-medium.onnx`).
+4. Buka terminal di folder backend **`notification_api`**, aktifkan *virtual environment*, lalu jalankan server:
    ```bash
    venv\Scripts\activate
    python app.py
    ```
    *(Jika PowerShell memblokir aktivasi script, jalankan langsung dengan `.\venv\Scripts\python.exe app.py`.)*
-4. Pastikan server aktif pada `http://localhost:5000` (Web Admin), `http://localhost:5000/runs` (Riwayat Lari Web Admin), dan `http://10.0.2.2:5000/api` (Emulator Android), serta file `service-account.json` dan `.env` menggunakan kredensial lokal masing-masing.
+5. Pastikan server aktif pada `http://localhost:5000` (Web Admin), `http://localhost:5000/runs` (Riwayat Lari Web Admin), dan `http://10.0.2.2:5000/api` (Emulator Android), serta file `service-account.json` dan `.env` menggunakan kredensial lokal masing-masing.
 
 ### 2. Membuka Akses Publik dengan ngrok *(Opsional — untuk Beda Jaringan / Antar-Perangkat)*
 Gunakan **ngrok** apabila aplikasi dijalankan pada HP fisik dengan jaringan internet berbeda (paket data seluler atau Wi-Fi terpisah) agar tetap terhubung ke server Flask lokal:
@@ -145,7 +163,7 @@ Gunakan **ngrok** apabila aplikasi dijalankan pada HP fisik dengan jaringan inte
 
 ### 3. Menjalankan Aplikasi Flutter
 1. Buka terminal di folder proyek **`pertemuan_11`**.
-2. Unduh seluruh dependensi lalu jalankan aplikasi sesuai skenario pengujian *(gunakan build penuh `flutter run`, bukan hot reload, karena ada plugin native GPS & foreground service)*:
+2. Unduh seluruh dependensi lalu jalankan aplikasi sesuai skenario pengujian *(gunakan build penuh `flutter run`, bukan hot reload, karena ada plugin native GPS, foreground service, mikrofon, dan audio)*:
    ```bash
    flutter pub get
 
@@ -158,7 +176,7 @@ Gunakan **ngrok** apabila aplikasi dijalankan pada HP fisik dengan jaringan inte
    # 3. Menjalankan di HP Fisik beda jaringan menggunakan URL ngrok
    flutter run --dart-define=API_BASE_URL=[https://a1b2-36-72-10-5.ngrok-free.app/api](https://a1b2-36-72-10-5.ngrok-free.app/api)
    ```
-
+   *(Jika menguji mikrofon SuaraLokal di Android Emulator, aktifkan **Virtual microphone uses host audio input** pada **Extended Controls (`⋯`) → Microphone**.)*
 3. *(Opsional)* Jalankan analisis kode dan unit test pelacak lari:
    ```bash
    flutter analyze
@@ -198,32 +216,46 @@ Gunakan **ngrok** apabila aplikasi dijalankan pada HP fisik dengan jaringan inte
    - Tekan **Simpan** untuk mengirim sesi lari ke server (atau **Lanjut lari** jika ingin meneruskan). Jika gagal menyimpan karena jaringan, data tetap ada di memori sehingga tombol **Simpan** dapat ditekan ulang tanpa membuat data dobel.
    - Di halaman **Riwayat**, ketuk salah satu baris untuk melihat jalur lengkap pada peta beserta penanda tiap kilometer, atau ketuk ikon hapus di kanan atas untuk menghapus data lari.
 
-6. **Logout**
+6. **Menggunakan Asisten Suara & Chat AI (SuaraLokal)**
+   - Ketuk kartu **SuaraLokal** di Dashboard untuk membuka halaman asisten suara & chat AI.
+   - **Via suara:** ketuk ikon mikrofon, izinkan akses mikrofon bila diminta, ucapkan pertanyaan, lalu ketuk tombol stop. Audio akan diubah menjadi teks oleh Whisper, dijawab secara *streaming* oleh Ollama, lalu dibacakan otomatis oleh Piper TTS.
+   - **Via teks:** ketik pertanyaan di kolom input lalu ketuk ikon kirim (**pesawat kertas**) untuk menerima jawaban *streaming* beserta audio balasan.
+   - Saat audio balasan sedang diputar, ketuk tombol stop berwarna oranye untuk menghentikan suara. Ketuk ikon hapus di kanan atas untuk mengosongkan riwayat percakapan.
+
+7. **Logout**
    - Ketuk ikon **Info & Logout** di pojok kanan atas Dashboard, lalu pilih **Logout** untuk keluar dari sesi akun sekaligus menghapus *FCM Token* perangkat dari server.
 
 ---
 
 ## Dokumentasi / Bukti Screenshot
 
-### 1. Status Notifikasi
+### 1. Tampilan Mobile Dashboard & Chat AI (SuaraLokal)
+
+*(Simpan screenshot hasil uji ke folder `screenshots/` dengan nama file berikut, atau sesuaikan jalurnya.)*
+
+| Tampilan Mobile Dashboard | Tampilan Chat AI (SuaraLokal) |
+| :---: | :---: |
+| ![Tampilan Mobile Dashboard](screenshots/dashboard_mobile.png) | ![Tampilan Chat AI (SuaraLokal)](screenshots/chat_ai.png) |
+
+### 2. Status Notifikasi
 
 | Pesan Belum Dibaca | Pesan Sudah Dibaca |
 | :---: | :---: |
 | ![Pesan Belum Dibaca](screenshots/belum_dibaca.png) | ![Pesan Sudah Dibaca](screenshots/sudah_dibaca.png) |
 
-### 2. Daftar Chat & Pilih Kontak
+### 3. Daftar Chat & Pilih Kontak
 
 | Daftar Chat | Pilih Kontak |
 | :---: | :---: |
 | ![Daftar Chat](screenshots/daftar_chat.png) | ![Pilih Kontak](screenshots/pilih_kontak.png) |
 
-### 3. Ruang Chat & Status Pesan
+### 4. Ruang Chat & Status Pesan
 
 | Ruang Chat (Terkirim) | Ruang Chat (Sudah Dibaca) |
 | :---: | :---: |
 | ![Ruang Chat Terkirim](screenshots/ruang_chat.png) | ![Ruang Chat Dibaca](screenshots/chat_dibaca.png) |
 
-### 4. Pelacak Lari, Riwayat & Web Admin
+### 5. Pelacak Lari, Riwayat & Web Admin
 
 *(Simpan screenshot hasil uji ke folder `screenshots/` dengan nama file berikut, atau sesuaikan jalurnya.)*
 
