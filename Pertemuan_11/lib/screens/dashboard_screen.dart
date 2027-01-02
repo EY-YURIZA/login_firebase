@@ -20,6 +20,7 @@ import 'package:Pertemuan_11/screens/run_history_screen.dart';
 import 'package:Pertemuan_11/screens/run_screen.dart';
 import 'package:Pertemuan_11/widgets/chat_widgets.dart';
 import 'package:Pertemuan_11/widgets/dashboard_widgets.dart';
+import 'package:Pertemuan_11/screens/voice_assistant_screen.dart';
 
 /// Dashboard setelah login (tampilan ala WhatsApp).
 class DashboardScreen extends StatefulWidget {
@@ -130,6 +131,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// [Materi 12]
   Future<void> _openRun() => _go(const RunScreen());
   Future<void> _openRunHistory() => _go(const RunHistoryScreen());
+  /// [SuaraLokal]
+  Future<void> _openVoice() => _go(const VoiceAssistantScreen());
 
   Future<void> _openActivity(RecentActivity a) {
     if (a.kind == ActivityKind.chat) {
@@ -321,6 +324,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   onPressed: _openRunHistory,
                   child: const Text('Riwayat'),
                 ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+          // [SuaraLokal] kartu asisten suara AI
+          DashboardCard(
+            onTap: _openVoice,
+            child: Row(
+              children: [
+                IconBubble(
+                  icon: Icons.mic,
+                  color: Colors.teal.shade700,
+                ),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'SuaraLokal',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        'Tanya jawab suara AI (Whisper, Ollama & Piper)',
+                        style: TextStyle(color: Colors.black54),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: Colors.black45),
               ],
             ),
           ),
