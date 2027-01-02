@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data'; // hapus jika flutter analyze memunculkan info unnecessary_import
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -9,6 +10,7 @@ import 'package:Pertemuan_11/models/app_notification.dart';
 import 'package:Pertemuan_11/models/chat.dart';
 import 'package:Pertemuan_11/models/run.dart';
 import 'package:Pertemuan_11/models/user_profile.dart';
+import 'package:Pertemuan_11/models/voice_message.dart';
 
 typedef HeaderMap = Map<String, String>;
 typedef JsonMap = Map<String, dynamic>;
@@ -285,5 +287,172 @@ class ApiService {
   /// DELETE /api/me/runs/{id}
   static Future<void> deleteRun(int runId) async {
     await _send('DELETE', '/me/runs/$runId');
+  }
+
+  // ================================================================
+  //  BAGIAN 5 — [SuaraLokal] Asisten Suara AI
+  // ================================================================
+
+  static Future<HeaderMap> _voiceHeaders({bool json = false}) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw ApiException('Anda belum login', statusCode: 401);
+    }
+    final idToken = await user.getIdToken();
+    return {
+      'Authorization': 'Bearer $idToken',
+      'Accept': 'application/json',
+      if (json) 'Content-Type': 'application/json',
+      'ngrok-skip-browser-warning': 'true',
+    };
+  }
+
+  static String _extractErrorMessage(String rawBody, int statusCode) {
+    try {
+      final decoded = jsonDecode(rawBody);
+      if (decoded is JsonMap && decoded['message'] != null) {
+        return decoded['message'].toString();
+      }
+    } on FormatException {
+      // Abaikan jika respons bukan JSON (misalnya halaman error HTML)
+    }
+    final snippet = rawBody.length > 160 ? rawBody.substring(0, 160) : rawBody;
+    return snippet.isEmpty ? 'Request gagal (status $statusCode)' : snippet;
+  }
+
+  /// GET /api/me/voice/health — cek kesiapan Ollama & model Piper di backend.
+  static Future<JsonMap> checkVoiceHealth() async {
+    final json = await _send('GET', '/me/voice/health');
+    return JsonMap.from(json['data'] as Map? ?? const {});
+  }
+
+  /// POST /api/me/voice/stt — kirim bytes WAV (16 kHz mono), terima teks transkripsi.
+  static Future<String> transcribeVoice(Uint8List wavBytes) async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}/me/voice/stt');
+    final headers = await _voiceHeaders(); // tanpa Content-Type JSON agar boundary multipart otomatis
+    final req = http.MultipartRequest('POST', uri)
+      ..headers.addAll(headers)
+      ..files.add(
+        http.MultipartFile.fromBytes('file', wavBytes, filename: 'rekaman.wav'),
+      );
+
+    http.Response res;
+    try {
+      final streamed = await req.send().timeout(const Duration(seconds: 90));
+      res = await http.Response.fromStream(streamed);
+    } on TimeoutException {
+      throw ApiException('Proses transkripsi terlalu lama. Coba rekaman lebih singkat.');
+    } on http.ClientException catch (e) {
+      throw ApiException(
+        'Tidak bisa terhubung ke server (${ApiConfig.baseUrl}).\n${e.message}',
+      );
+    }
+
+    debugPrint('[API] POST /me/voice/stt -> ${res.statusCode}');
+
+    JsonMap json;
+    try {
+      json = jsonDecode(res.body) as JsonMap;
+    } on FormatException {
+      throw ApiException(
+        'Respons server bukan JSON (status ${res.statusCode})',
+        statusCode: res.statusCode,
+      );
+    }
+
+    if (res.statusCode < 200 || res.statusCode >= 300 || json['success'] != true) {
+      throw ApiException(
+        json['message']?.toString() ?? 'Gagal transkripsi suara',
+        statusCode: res.statusCode,
+      );
+    }
+
+    final data = json['data'] as JsonMap? ?? const {};
+    return (data['text'] ?? '').toString().trim();
+  }
+
+  /// POST /api/me/voice/chat/stream — terima potongan jawaban AI secara streaming (NDJSON).
+  static Stream<String> streamVoiceChat(
+    String message, {
+    List<VoiceTurn> history = const [],
+  }) async* {
+    final client = http.Client();
+    try {
+      final req = http.Request(
+        'POST',
+        Uri.parse('${ApiConfig.baseUrl}/me/voice/chat/stream'),
+      )
+        ..headers.addAll(await _voiceHeaders(json: true))
+        ..body = jsonEncode({
+          'message': message,
+          'history': history.map((h) => h.toJson()).toList(),
+        });
+
+      final res = await client.send(req).timeout(const Duration(seconds: 120));
+      debugPrint('[API] POST /me/voice/chat/stream -> ${res.statusCode}');
+
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        final errBody = await res.stream.bytesToString();
+        throw ApiException(
+          _extractErrorMessage(errBody, res.statusCode),
+          statusCode: res.statusCode,
+        );
+      }
+
+      await for (final line in res.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())) {
+        if (line.trim().isEmpty) continue;
+        final chunk = jsonDecode(line) as JsonMap;
+        if (chunk['error'] != null) {
+          throw ApiException(chunk['error'].toString(), statusCode: 500);
+        }
+        final delta = chunk['delta']?.toString();
+        if (delta != null && delta.isNotEmpty) {
+          yield delta;
+        }
+      }
+    } on TimeoutException {
+      throw ApiException('Server AI tidak merespons. Pastikan Ollama aktif.');
+    } on http.ClientException catch (e) {
+      throw ApiException(
+        'Tidak bisa terhubung ke server (${ApiConfig.baseUrl}).\n${e.message}',
+      );
+    } on FormatException {
+      throw ApiException('Format streaming dari server tidak valid.');
+    } finally {
+      client.close();
+    }
+  }
+
+  /// POST /api/me/voice/tts — ubah teks balasan menjadi bytes audio WAV (Piper).
+  static Future<Uint8List> synthesizeVoice(String text) async {
+    http.Response res;
+    try {
+      res = await http
+          .post(
+            Uri.parse('${ApiConfig.baseUrl}/me/voice/tts'),
+            headers: await _voiceHeaders(json: true),
+            body: jsonEncode({'text': text}),
+          )
+          .timeout(const Duration(seconds: 60));
+    } on TimeoutException {
+      throw ApiException('Pembuatan suara terlalu lama.');
+    } on http.ClientException catch (e) {
+      throw ApiException(
+        'Tidak bisa terhubung ke server (${ApiConfig.baseUrl}).\n${e.message}',
+      );
+    }
+
+    debugPrint('[API] POST /me/voice/tts -> ${res.statusCode}');
+
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw ApiException(
+        _extractErrorMessage(res.body, res.statusCode),
+        statusCode: res.statusCode,
+      );
+    }
+
+    return res.bodyBytes;
   }
 }
